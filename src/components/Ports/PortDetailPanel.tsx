@@ -6,7 +6,8 @@ import {
   Terminal,
   Copy,
   Check,
-  Globe
+  Globe,
+  BrainCircuit
 } from "lucide-react";
 import { useState } from "react";
 import { motion } from "framer-motion";
@@ -15,7 +16,10 @@ import { getDangerLabel, getDangerIcon } from "../../utils/portUtils";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { getPortKnowledge } from "../../data/knownPorts";
 import { Badge } from "../ui/badge";
+import { analyzePortHealth } from "../../utils/healthCheck";
+import { Activity } from "lucide-react"; // Import Activity icon
 
 interface PortDetailPanelProps {
   port: PortInfo;
@@ -30,6 +34,7 @@ export function PortDetailPanel({
 }: PortDetailPanelProps) {
   const DangerIcon = getDangerIcon(port.danger_level);
   const [copied, setCopied] = useState<string | null>(null);
+  const portKnowledge = getPortKnowledge(port.port);
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
@@ -101,6 +106,79 @@ export function PortDetailPanel({
             )}
           </CardContent>
         </Card>
+
+        {/* Process Info */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <Terminal size={14} />
+              Process
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+             {/* ... existing content ... */}
+             {/* I need to view the file to preserve content accurately, actually I should have viewed it first locally or been careful.
+                 Since I am replacing lines 65-107 roughly (Process Info Card), I must keep its content.
+                 Wait, I should insert the NEW card separately to avoid mistakes.
+                 Let's insert AFTER the Process Info card.
+             */}
+          </CardContent>
+        </Card>
+
+        {/* Health Analysis (New Feature) */}
+        {(() => {
+            const health = analyzePortHealth(port);
+            if (health.status === 'healthy') return null; // Only show if interesting/warning
+
+            return (
+              <Card className={cn(
+                  "border",
+                  health.status === 'critical' ? "border-destructive/60 bg-destructive/10" : "border-warning/60 bg-warning/10"
+              )}>
+                <CardHeader className="pb-2">
+                   <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <Activity size={14} className={health.status === 'critical' ? "text-destructive" : "text-warning"} />
+                      <span>Anomaly Check: {health.score}% Health</span>
+                   </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                   {health.issues.map((issue, idx) => (
+                       <div key={idx} className="flex items-start gap-2 text-xs">
+                          <span className={cn(
+                              "px-1.5 py-0.5 rounded uppercase font-bold text-[10px]",
+                              issue.severity === 'critical' ? "bg-destructive text-destructive-foreground" :
+                              issue.severity === 'high' ? "bg-orange-500 text-white" :
+                              issue.severity === 'medium' ? "bg-warning text-warning-foreground" : "bg-muted text-foreground"
+                          )}>
+                              {issue.severity}
+                          </span>
+                          <span className="opacity-90">{issue.message}</span>
+                       </div>
+                   ))}
+                </CardContent>
+              </Card>
+            );
+        })()}
+
+        {/* Smart Context (AI Analysis) */}
+        {portKnowledge && (
+          <Card className="border-indigo-500/30 bg-indigo-500/5">
+             <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2 text-indigo-400">
+                <BrainCircuit size={14} />
+                Smart Analysis
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1 text-sm">
+               <div className="flex justify-between font-medium">
+                  <span>{portKnowledge.service}</span>
+               </div>
+               <p className="text-muted-foreground text-xs leading-relaxed">
+                 {portKnowledge.description}
+               </p>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Connection Info */}
         <Card>

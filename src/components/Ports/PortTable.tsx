@@ -11,6 +11,7 @@ import type { PortInfo } from "../../types";
 import { getTypeIcon } from "../../utils/portUtils";
 import { cn } from "../../lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
+import { useTranslation } from "../../i18n/LanguageContext";
 
 type SortColumn = "port" | "process" | "pid" | "type" | "danger";
 type SortDirection = "asc" | "desc";
@@ -99,16 +100,18 @@ export function PortTable({
     </th>
   );
 
+  const { t } = useTranslation();
+
   return (
     <div className="flex-1 overflow-auto bg-background">
       <table className="w-full border-collapse">
         <thead className="sticky top-0 bg-background border-b-2 border-border z-10">
           <tr>
-            <HeaderCell column="danger" label="Sts" className="w-20" />
-            <HeaderCell column="port" label="Port" className="w-28" />
-            <HeaderCell column="process" label="Process_Name" />
-            <HeaderCell column="pid" label="PID" className="w-24" />
-            <HeaderCell column="type" label="Type" className="w-32" />
+            <HeaderCell column="danger" label={t("table.status")} className="w-20" />
+            <HeaderCell column="port" label={t("table.port")} className="w-28" />
+            <HeaderCell column="process" label={t("table.process")} />
+            <HeaderCell column="pid" label={t("table.pid")} className="w-24" />
+            <HeaderCell column="type" label={t("table.type")} className="w-32" />
             <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-widest w-24">Resources</th>
             <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-widest">Address</th>
             <th className="px-6 py-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-widest w-40">CMD</th>
@@ -128,9 +131,16 @@ export function PortTable({
                 <motion.tr
                   key={port.port}
                   layout
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{
+                    opacity: 0,
+                    x: -50,
+                    scaleX: 1.5,
+                    filter: "blur(10px) brightness(2)",
+                    backgroundColor: "var(--color-destructive)",
+                    transition: { duration: 0.4, ease: "easeIn" }
+                  }}
                   onClick={() => onPortSelect(port)}
                   className={cn(
                     "group cursor-pointer transition-all duration-150",

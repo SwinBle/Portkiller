@@ -6,7 +6,10 @@ use tauri::{
 };
 
 mod db;
+
 mod podman;
+
+mod remote_server;
 mod scanner;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -72,12 +75,12 @@ const PROTECTED_PIDS: &[u32] = &[
 ];
 
 // Check if a PID is protected
-fn is_protected_pid(pid: u32) -> bool {
+pub fn is_protected_pid(pid: u32) -> bool {
     PROTECTED_PIDS.contains(&pid)
 }
 
 // Get protection reason for a PID
-fn get_protection_reason(pid: u32) -> Option<&'static str> {
+pub fn get_protection_reason(pid: u32) -> Option<&'static str> {
     match pid {
         0 => Some("System Idle Process - This is the Windows idle process"),
         4 => Some("Windows System Kernel - Killing this would crash your system"),
@@ -242,6 +245,12 @@ async fn toggle_whitelist(
     }
 }
 
+// Get Local IP for Remote Access
+#[tauri::command]
+async fn get_local_ip() -> Result<String, String> {
+    remote_server::get_local_ip().ok_or_else(|| "Could not determine local IP".to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -259,7 +268,13 @@ pub fn run() {
             // Initialize System Info
             let mut sys = System::new_all();
             sys.refresh_all();
+            // Initialize System Info
+            let mut sys = System::new_all();
+            sys.refresh_all();
             app.manage(Arc::new(Mutex::new(sys)));
+
+            // Start Remote Server
+            remote_server::start(app.handle().clone());
 
             // Create system tray
             let quit = MenuItem::with_id(app, "quit", "Quit KillerPort", true, None::<&str>)?;
@@ -319,7 +334,9 @@ pub fn run() {
             refresh_all,
             get_history,
             get_whitelist,
+            get_whitelist,
             toggle_whitelist,
+            get_local_ip,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

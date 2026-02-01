@@ -1,0 +1,26 @@
+export type TranslationKey =
+  | "app.title"
+  | "nav.scanner"
+  | "nav.dashboard"
+  | "nav.history"
+  | "nav.workspaces"
+  | "status.scanning"
+  | "status.ready"
+  | "table.port"
+  | "table.process"
+  | "table.pid"
+  | "table.type"
+  | "table.status"
+  | "action.kill"
+  | "action.whitelist"
+  | "action.favorite"
+  | "modal.confirm_kill"
+  | "modal.cancel"
+  | "modal.confirm"
+  | "dashboard.cpu"
+  | "dashboard.memory"
+  | "dashboard.total_ports"
+  | "settings.language"
+  | "settings.theme";
+
+export type Translations = Record<TranslationKey, string>;

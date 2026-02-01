@@ -17,17 +17,23 @@ import {
 // Components
 import { Header, StatusBar } from "./components/Layout";
 import { PortTable, PortDetailPanel } from "./components/Ports";
+import { Dashboard } from "./components/Dashboard/Dashboard";
 import { SettingsModal } from "./components/Settings";
-import { ToastContainer, ConfirmKillModal } from "./components/common";
+import { ToastContainer, ConfirmKillModal, CommandPalette } from "./components/common";
 import { SafetyOverrideModal } from "./components/common/SafetyOverrideModal";
+import { RemoteAccessModal } from "./components/Layout/RemoteAccessModal";
+import { WorkspaceManager } from "./components/Scanner/WorkspaceManager"; // New import
 import HistoryPage from "./pages/HistoryPage";
+import { Briefcase } from "lucide-react"; // New icon
 
 // Utils & Types
 import { filterPorts, sortPorts } from "./utils";
 import type { PortInfo, Category } from "./types";
+import { useTranslation } from "./i18n/LanguageContext";
 
 function App() {
   // Custom Hooks
+  const { t } = useTranslation();
   const { toasts, showToast, removeToast } = useToast();
   const { settings, updateSetting } = useSettings();
   const { favorites, watched, toggleFavorite, toggleWatched } = useFavorites();
@@ -59,15 +65,33 @@ function App() {
   });
 
   // Local State
-  const [activeTab, setActiveTab] = useState<"scanner" | "history">("scanner");
+  const [activeTab, setActiveTab] = useState<"scanner" | "history" | "dashboard">("scanner");
   const [search, setSearch] = useState("");
   const [selectedPort, setSelectedPort] = useState<PortInfo | null>(null);
   const [category, setCategory] = useState<Category>("all");
   const [sortBy, setSortBy] = useState<"port" | "process" | "pid" | "type" | "danger">("port");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [showSettings, setShowSettings] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [showRemoteAccess, setShowRemoteAccess] = useState(false);
+  const [showWorkspaceManager, setShowWorkspaceManager] = useState(false); // New State
   const [confirmKill, setConfirmKill] = useState<{ pid: number; name: string } | null>(null);
   const [blockedKill, setBlockedKill] = useState<{ pid: number; name: string; port: number } | null>(null);
+
+  // Handle running a workspace profile
+  const handleRunProfile = async (profileWhitelist: number[]) => {
+      let killedCount = 0;
+      const targets = ports.filter(p => !profileWhitelist.includes(p.port));
+
+      for (const target of targets) {
+          // We bypass confirmation for bulk actions usually, or simple kill
+          // For now, let's sequentially kill. Ideally, concurrent.
+          await killProcess(target.pid, target.process_name);
+          killedCount++;
+      }
+      showToast("success", "Workspace Ready", `Cleaned up ${killedCount} processes.`);
+      refreshPorts();
+  };
 
   // Manual refresh
   const handleRefresh = useCallback(async () => {
@@ -177,6 +201,7 @@ function App() {
         onSearchChange={setSearch}
         onRefresh={handleRefresh}
         onCategoryChange={setCategory}
+        onRemoteClick={() => setShowRemoteAccess(true)}
       />
 
       {/* Main Content */}
@@ -193,6 +218,16 @@ function App() {
           >
             Scanner
           </button>
+           <button
+            onClick={() => setActiveTab("dashboard")}
+            className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              activeTab === "dashboard"
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Dashboard
+          </button>
           <button
             onClick={() => setActiveTab("history")}
             className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
@@ -202,6 +237,16 @@ function App() {
             }`}
           >
             History & Stats
+          </button>
+
+          <div className="w-px h-6 bg-border mx-2" />
+
+          <button
+            onClick={() => setShowWorkspaceManager(true)}
+            className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+          >
+             <Briefcase size={16} />
+             <span>Workspaces</span>
           </button>
         </div>
 
@@ -225,6 +270,8 @@ function App() {
               onToggleWhitelist={handleToggleWhitelist}
               onKillProcess={handleKillProcess}
             />
+          ) : activeTab === "dashboard" ? (
+             <Dashboard ports={ports} />
           ) : (
             <div className="flex-1 overflow-y-auto p-6">
               <HistoryPage />
@@ -285,6 +332,31 @@ function App() {
 
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onRemove={removeToast} />
+
+      {/* Command Palette */}
+      <CommandPalette
+        open={showCommandPalette}
+        onOpenChange={setShowCommandPalette}
+        onNavigate={setActiveTab}
+        onOpenRemote={() => setShowRemoteAccess(true)}
+      />
+
+      {/* Remote Access Modal */}
+      <AnimatePresence>
+        {showRemoteAccess && (
+          <RemoteAccessModal
+            isOpen={showRemoteAccess}
+            onClose={() => setShowRemoteAccess(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <WorkspaceManager
+        open={showWorkspaceManager}
+        onOpenChange={setShowWorkspaceManager}
+        onRunProfile={handleRunProfile}
+        currentWhitelist={whitelist}
+      />
     </div>
   );
 }

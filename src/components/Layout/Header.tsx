@@ -1,7 +1,8 @@
-import { Search, RefreshCw, X, Minus, Square } from "lucide-react";
+import { Search, RefreshCw, X, Minus, Square, Languages, Smartphone } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
+import { useTranslation } from "../../i18n/LanguageContext";
 
 type Category = "all" | "favorites" | "watched" | "dangerous";
 
@@ -16,6 +17,7 @@ interface HeaderProps {
     onSearchChange: (value: string) => void;
     onRefresh: () => void;
     onCategoryChange: (category: Category) => void;
+    onRemoteClick: () => void;
 }
 
 export function Header({
@@ -29,8 +31,10 @@ export function Header({
     onSearchChange,
     onRefresh,
     onCategoryChange,
+    onRemoteClick,
 }: HeaderProps) {
     const appWindow = getCurrentWindow();
+    const { t, language, setLanguage } = useTranslation();
 
     const filters: { key: Category; label: string; count: number }[] = [
         { key: "all", label: "ALL", count: portsCount },
@@ -43,7 +47,7 @@ export function Header({
         <header className="h-16 flex items-center px-6 border-b border-border bg-background select-none">
             {/* Drag Region & Title */}
             <div data-tauri-drag-region className="flex items-center gap-6 h-full mr-8">
-                <span className="text-xl font-bold tracking-tighter text-foreground">KILLERPORT_</span>
+                <span className="text-xl font-bold tracking-tighter text-foreground">KILLERPORT</span>
             </div>
 
             {/* Filter Tabs */}
@@ -110,6 +114,30 @@ export function Header({
                     <RefreshCw size={14} />
                 </Button>
 
+
+
+                {/* Remote Access */}
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={onRemoteClick}
+                    className="rounded-none border-border hover:border-primary hover:text-primary transition-colors"
+                >
+                    <Smartphone size={14} />
+                    <span className="sr-only">Remote Control</span>
+                </Button>
+
+                {/* Language Toggle */}
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setLanguage(language === "en" ? "th" : "en")}
+                    className="rounded-none border-border hover:border-primary hover:text-primary transition-colors"
+                >
+                    <Languages size={14} />
+                    <span className="sr-only">{t("settings.language")}</span>
+                </Button>
+
                 {/* Window Controls */}
                 <div className="flex items-center gap-1 pl-4 border-l border-border h-8">
                     <button className="p-2 text-muted-foreground hover:text-foreground transition-colors" onClick={() => appWindow.minimize()}>
@@ -120,7 +148,8 @@ export function Header({
                     </button>
                     <button
                         className="p-2 text-muted-foreground hover:text-destructive transition-colors"
-                        onClick={() => appWindow.close()}
+                        onClick={() => appWindow.hide()}
+                        title="Close to Tray"
                     >
                         <X size={14} />
                     </button>

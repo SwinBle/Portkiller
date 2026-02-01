@@ -64,7 +64,7 @@ export type Category =
   | "watched"
   | "dangerous";
 
-export type Tab = "ports" | "containers";
+export type Tab = "ports" | "containers" | "dashboard";
 
 export type DangerLevel = 0 | 1 | 2 | 3;
 
