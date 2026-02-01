@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "KillerPort",
+  "version": "0.1.0",
+  "identifier": "com.killerport.windows",
+  "build": {
+    "beforeDevCommand": "powershell -c \"npm run dev\"",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "powershell -c \"npm run build\"",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "KillerPort",
+        "width": 1200,
+        "height": 750,
+        "minWidth": 900,
+        "minHeight": 600,
+        "center": true,
+        "resizable": true,
+        "decorations": false,
+        "transparent": true,
+        "visible": true
+      }
+    ],
+    "security": {
+      "csp": null
+    },
+    "trayIcon": {
+      "iconPath": "icons/icon.png",
+      "iconAsTemplate": false
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["msi", "nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "wix": {
+        "language": "en-US"
+      },
+      "nsis": {
+        "displayLanguageSelector": true
+      }
+    },
+    "shortDescription": "Port Killer & Container Manager",
+    "longDescription": "A powerful Windows application for managing ports and Podman containers"
+  }
+}
