@@ -1,13 +1,13 @@
 use serde::{Deserialize, Serialize};
-use std::process::Command;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager,
 };
 
-mod port_scanner;
+mod db;
 mod podman;
+mod scanner;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct PortInfo {
@@ -56,13 +56,14 @@ pub struct ContainerInfo {
 // Get list of all listening ports
 #[tauri::command]
 async fn get_ports() -> Result<Vec<PortInfo>, String> {
-    port_scanner::scan_ports().await
+    let scanner = scanner::get_scanner();
+    scanner.scan_ports().map_err(|e| e.to_string())
 }
 
 // Protected system PIDs that should never be killed
 const PROTECTED_PIDS: &[u32] = &[
-    0,    // System Idle Process
-    4,    // System (Windows Kernel)
+    0, // System Idle Process
+    4, // System (Windows Kernel)
 ];
 
 // Check if a PID is protected
@@ -81,7 +82,10 @@ fn get_protection_reason(pid: u32) -> Option<&'static str> {
 
 // Kill a process by PID
 #[tauri::command]
-async fn kill_process(pid: u32) -> Result<KillResult, String> {
+async fn kill_process(
+    state: tauri::State<'_, std::sync::Mutex<db::Database>>,
+    pid: u32,
+) -> Result<KillResult, String> {
     // Check if process is protected
     if is_protected_pid(pid) {
         let reason = get_protection_reason(pid).unwrap_or("Protected system process");
@@ -91,45 +95,40 @@ async fn kill_process(pid: u32) -> Result<KillResult, String> {
         });
     }
 
-    let output = Command::new("taskkill")
-        .args(["/F", "/PID", &pid.to_string()])
-        .output()
-        .map_err(|e| e.to_string())?;
+    let scanner = scanner::get_scanner();
+    let process_name = scanner
+        .get_process_name(pid)
+        .unwrap_or_else(|| "Unknown".to_string());
 
-    if output.status.success() {
-        Ok(KillResult {
-            success: true,
-            message: format!("Process {} terminated successfully", pid),
-        })
-    } else {
-        let error = String::from_utf8_lossy(&output.stderr);
-        // Check for common error patterns
-        if error.contains("Access is denied") {
+    match scanner.kill_process(pid) {
+        Ok(msg) => {
+            // Log to database
+            if let Ok(db) = state.lock() {
+                let _ = db.log_kill(pid, &process_name, 0); // Port 0 if unknown (killed by PID)
+            }
             Ok(KillResult {
-                success: false,
-                message: format!("Access denied. Try running KillerPort as Administrator to kill this process."),
-            })
-        } else if error.contains("not found") {
-            Ok(KillResult {
-                success: false,
-                message: format!("Process {} not found. It may have already terminated.", pid),
-            })
-        } else {
-            Ok(KillResult {
-                success: false,
-                message: format!("Failed to kill process: {}", error.trim()),
+                success: true,
+                message: msg,
             })
         }
+        Err(e) => Ok(KillResult {
+            success: false,
+            message: format!("Failed to kill process: {}", e),
+        }),
     }
 }
 
 // Kill process by port number
 #[tauri::command]
-async fn kill_port(port: u16) -> Result<KillResult, String> {
-    let ports = port_scanner::scan_ports().await?;
+async fn kill_port(
+    state: tauri::State<'_, std::sync::Mutex<db::Database>>,
+    port: u16,
+) -> Result<KillResult, String> {
+    let scanner = scanner::get_scanner();
+    let ports = scanner.scan_ports().map_err(|e| e.to_string())?;
 
     if let Some(port_info) = ports.iter().find(|p| p.port == port) {
-        kill_process(port_info.pid).await
+        kill_process(state, port_info.pid).await
     } else {
         Ok(KillResult {
             success: false,
@@ -171,9 +170,19 @@ async fn check_podman() -> Result<bool, String> {
 // Refresh all data
 #[tauri::command]
 async fn refresh_all() -> Result<(Vec<PortInfo>, Vec<ContainerInfo>), String> {
-    let ports = port_scanner::scan_ports().await?;
+    let scanner = scanner::get_scanner();
+    let ports = scanner.scan_ports().map_err(|e| e.to_string())?;
     let containers = podman::list_containers().await.unwrap_or_default();
     Ok((ports, containers))
+}
+
+#[tauri::command]
+async fn get_history(
+    state: tauri::State<'_, std::sync::Mutex<db::Database>>,
+    limit: u32,
+) -> Result<Vec<db::HistoryEntry>, String> {
+    let db = state.lock().map_err(|e| e.to_string())?;
+    db.get_history(limit).map_err(|e| e.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -182,6 +191,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
+            // Initialize Database
+            let app_handle = app.handle();
+            let app_data_dir = app.path().app_data_dir().unwrap();
+            std::fs::create_dir_all(&app_data_dir).unwrap();
+            let db_path = app_data_dir.join("killerport.db");
+            let db = db::Database::new(db_path).map_err(|e| e.to_string())?;
+            app.manage(std::sync::Mutex::new(db));
+
             // Create system tray
             let quit = MenuItem::with_id(app, "quit", "Quit KillerPort", true, None::<&str>)?;
             let refresh = MenuItem::with_id(app, "refresh", "Refresh Ports", true, None::<&str>)?;
@@ -238,6 +255,7 @@ pub fn run() {
             restart_container,
             check_podman,
             refresh_all,
+            get_history,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
