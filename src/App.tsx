@@ -19,6 +19,8 @@ import { Header, StatusBar } from "./components/Layout";
 import { PortTable, PortDetailPanel } from "./components/Ports";
 import { SettingsModal } from "./components/Settings";
 import { ToastContainer, ConfirmKillModal } from "./components/common";
+import { SafetyOverrideModal } from "./components/common/SafetyOverrideModal";
+import HistoryPage from "./pages/HistoryPage";
 
 // Utils & Types
 import { filterPorts, sortPorts } from "./utils";
@@ -57,6 +59,7 @@ function App() {
   });
 
   // Local State
+  const [activeTab, setActiveTab] = useState<"scanner" | "history">("scanner");
   const [search, setSearch] = useState("");
   const [selectedPort, setSelectedPort] = useState<PortInfo | null>(null);
   const [category, setCategory] = useState<Category>("all");
@@ -64,6 +67,7 @@ function App() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [showSettings, setShowSettings] = useState(false);
   const [confirmKill, setConfirmKill] = useState<{ pid: number; name: string } | null>(null);
+  const [blockedKill, setBlockedKill] = useState<{ pid: number; name: string; port: number } | null>(null);
 
   // Manual refresh
   const handleRefresh = useCallback(async () => {
@@ -99,7 +103,7 @@ function App() {
     async (pid: number, processName: string) => {
       const portInfo = ports.find(p => p.pid === pid);
       if (portInfo && isWhitelisted(portInfo.port)) {
-        showToast("warning", "Action Blocked", "This port is protected.");
+        setBlockedKill({ pid, name: processName, port: portInfo.port });
         return;
       }
 
@@ -109,6 +113,8 @@ function App() {
       }
 
       setConfirmKill(null);
+      setBlockedKill(null);
+
       const success = await killProcess(pid, processName);
       if (success) {
         addHistoryItem({
@@ -123,6 +129,14 @@ function App() {
     },
     [settings.confirmBeforeKill, confirmKill, killProcess, addHistoryItem, ports, isWhitelisted, showToast]
   );
+
+  const handleOverrideKill = async () => {
+    if (blockedKill) {
+        await toggleWhitelist(blockedKill.port);
+        setBlockedKill(null);
+        handleKillProcess(blockedKill.pid, blockedKill.name);
+    }
+  };
 
   // Handle sort
   const handleSort = (column: typeof sortBy) => {
@@ -166,25 +180,57 @@ function App() {
       />
 
       {/* Main Content */}
-      <main className="flex-1 overflow-hidden flex relative">
-        <PortTable
-          ports={filteredPorts}
-          loading={portsLoading}
-          selectedPort={selectedPort}
-          sortBy={sortBy}
-          sortDir={sortDir}
-          favorites={favorites}
-          watched={watched}
-          whitelist={whitelist}
-          search={search}
-          category={category}
-          onPortSelect={setSelectedPort}
-          onSort={handleSort}
-          onToggleFavorite={toggleFavorite}
-          onToggleWatched={toggleWatched}
-          onToggleWhitelist={handleToggleWhitelist}
-          onKillProcess={handleKillProcess}
-        />
+      <main className="flex-1 overflow-hidden flex flex-col relative">
+        {/* Navigation Tabs */}
+        <div className="flex items-center px-6 py-2 border-b border-border/40 bg-card/30 backdrop-blur-sm space-x-4 shrink-0">
+          <button
+            onClick={() => setActiveTab("scanner")}
+            className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              activeTab === "scanner"
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Scanner
+          </button>
+          <button
+            onClick={() => setActiveTab("history")}
+            className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              activeTab === "history"
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            History & Stats
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-hidden relative flex">
+          {activeTab === "scanner" ? (
+            <PortTable
+              ports={filteredPorts}
+              loading={portsLoading}
+              selectedPort={selectedPort}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              favorites={favorites}
+              watched={watched}
+              whitelist={whitelist}
+              search={search}
+              category={category}
+              onPortSelect={setSelectedPort}
+              onSort={handleSort}
+              onToggleFavorite={toggleFavorite}
+              onToggleWatched={toggleWatched}
+              onToggleWhitelist={handleToggleWhitelist}
+              onKillProcess={handleKillProcess}
+            />
+          ) : (
+            <div className="flex-1 overflow-y-auto p-6">
+              <HistoryPage />
+            </div>
+          )}
+        </div>
 
         {/* Detail Panel */}
         <AnimatePresence>
@@ -224,6 +270,18 @@ function App() {
           onCancel={() => setConfirmKill(null)}
         />
       )}
+
+      {/* Safety Override Modal */}
+      <AnimatePresence>
+        {blockedKill && (
+            <SafetyOverrideModal
+                processName={blockedKill.name}
+                port={blockedKill.port}
+                onOverride={handleOverrideKill}
+                onCancel={() => setBlockedKill(null)}
+            />
+        )}
+      </AnimatePresence>
 
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onRemove={removeToast} />

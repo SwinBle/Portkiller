@@ -96,6 +96,29 @@ async fn kill_process(
     }
 
     let scanner = scanner::get_scanner();
+
+    // Check if any port associated with this PID is whitelisted
+    if let Ok(db) = state.lock() {
+        if let Ok(whitelist) = db.get_whitelist() {
+            if let Ok(ports) = scanner.scan_ports() {
+                let process_ports: Vec<u16> = ports
+                    .iter()
+                    .filter(|p| p.pid == pid)
+                    .map(|p| p.port)
+                    .collect();
+
+                for port in process_ports {
+                    if whitelist.contains(&port) {
+                        return Ok(KillResult {
+                            success: false,
+                            message: format!("Blocked: Port {} is whitelisted", port),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
     let process_name = scanner
         .get_process_name(pid)
         .unwrap_or_else(|| "Unknown".to_string());
@@ -185,6 +208,31 @@ async fn get_history(
     db.get_history(limit).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn get_whitelist(
+    state: tauri::State<'_, std::sync::Mutex<db::Database>>,
+) -> Result<Vec<u16>, String> {
+    let db = state.lock().map_err(|e| e.to_string())?;
+    db.get_whitelist().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn toggle_whitelist(
+    state: tauri::State<'_, std::sync::Mutex<db::Database>>,
+    port: u16,
+) -> Result<bool, String> {
+    let db = state.lock().map_err(|e| e.to_string())?;
+    let whitelist = db.get_whitelist().map_err(|e| e.to_string())?;
+
+    if whitelist.contains(&port) {
+        db.remove_whitelist(port).map_err(|e| e.to_string())?;
+        Ok(false) // Removed
+    } else {
+        db.add_whitelist(port).map_err(|e| e.to_string())?;
+        Ok(true) // Added
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -256,6 +304,8 @@ pub fn run() {
             check_podman,
             refresh_all,
             get_history,
+            get_whitelist,
+            toggle_whitelist,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

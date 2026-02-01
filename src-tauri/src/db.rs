@@ -34,6 +34,14 @@ impl Database {
             [],
         )?;
 
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS whitelist (
+                port INTEGER PRIMARY KEY,
+                added_at TEXT NOT NULL
+            )",
+            [],
+        )?;
+
         Ok(Self { conn })
     }
 
@@ -68,5 +76,31 @@ impl Database {
         }
 
         Ok(history)
+    }
+
+    pub fn add_whitelist(&self, port: u16) -> Result<()> {
+        let now = Local::now().to_rfc3339();
+        self.conn.execute(
+            "INSERT OR IGNORE INTO whitelist (port, added_at) VALUES (?1, ?2)",
+            params![port, now],
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_whitelist(&self, port: u16) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM whitelist WHERE port = ?1", params![port])?;
+        Ok(())
+    }
+
+    pub fn get_whitelist(&self) -> Result<Vec<u16>> {
+        let mut stmt = self.conn.prepare("SELECT port FROM whitelist")?;
+        let rows = stmt.query_map([], |row| row.get(0))?;
+
+        let mut ports = Vec::new();
+        for row in rows {
+            ports.push(row?);
+        }
+        Ok(ports)
     }
 }

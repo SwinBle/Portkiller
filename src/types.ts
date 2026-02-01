@@ -41,6 +41,15 @@ export interface KillResult {
   message: string;
 }
 
+export interface HistoryEntry {
+  id: number;
+  pid: number;
+  process_name: string;
+  port: number;
+  action: string;
+  timestamp: string;
+}
+
 export type ProcessType =
   | "Development"
   | "System"
