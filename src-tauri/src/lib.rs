@@ -53,10 +53,15 @@ pub struct ContainerInfo {
     pub ports: Vec<String>,
 }
 
+use std::sync::{Arc, Mutex};
+use sysinfo::System;
+
 // Get list of all listening ports
 #[tauri::command]
-async fn get_ports() -> Result<Vec<PortInfo>, String> {
-    let scanner = scanner::get_scanner();
+async fn get_ports(
+    state_sys: tauri::State<'_, Arc<Mutex<System>>>,
+) -> Result<Vec<PortInfo>, String> {
+    let scanner = scanner::get_scanner(state_sys.inner().clone());
     scanner.scan_ports().map_err(|e| e.to_string())
 }
 
@@ -84,6 +89,7 @@ fn get_protection_reason(pid: u32) -> Option<&'static str> {
 #[tauri::command]
 async fn kill_process(
     state: tauri::State<'_, std::sync::Mutex<db::Database>>,
+    state_sys: tauri::State<'_, Arc<Mutex<System>>>,
     pid: u32,
 ) -> Result<KillResult, String> {
     // Check if process is protected
@@ -95,7 +101,7 @@ async fn kill_process(
         });
     }
 
-    let scanner = scanner::get_scanner();
+    let scanner = scanner::get_scanner(state_sys.inner().clone());
 
     // Check if any port associated with this PID is whitelisted
     if let Ok(db) = state.lock() {
@@ -145,13 +151,14 @@ async fn kill_process(
 #[tauri::command]
 async fn kill_port(
     state: tauri::State<'_, std::sync::Mutex<db::Database>>,
+    state_sys: tauri::State<'_, Arc<Mutex<System>>>,
     port: u16,
 ) -> Result<KillResult, String> {
-    let scanner = scanner::get_scanner();
+    let scanner = scanner::get_scanner(state_sys.inner().clone());
     let ports = scanner.scan_ports().map_err(|e| e.to_string())?;
 
     if let Some(port_info) = ports.iter().find(|p| p.port == port) {
-        kill_process(state, port_info.pid).await
+        kill_process(state, state_sys, port_info.pid).await
     } else {
         Ok(KillResult {
             success: false,
@@ -192,8 +199,10 @@ async fn check_podman() -> Result<bool, String> {
 
 // Refresh all data
 #[tauri::command]
-async fn refresh_all() -> Result<(Vec<PortInfo>, Vec<ContainerInfo>), String> {
-    let scanner = scanner::get_scanner();
+async fn refresh_all(
+    state_sys: tauri::State<'_, Arc<Mutex<System>>>,
+) -> Result<(Vec<PortInfo>, Vec<ContainerInfo>), String> {
+    let scanner = scanner::get_scanner(state_sys.inner().clone());
     let ports = scanner.scan_ports().map_err(|e| e.to_string())?;
     let containers = podman::list_containers().await.unwrap_or_default();
     Ok((ports, containers))
@@ -240,12 +249,17 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
             // Initialize Database
-            let app_handle = app.handle();
+            let _app_handle = app.handle();
             let app_data_dir = app.path().app_data_dir().unwrap();
             std::fs::create_dir_all(&app_data_dir).unwrap();
             let db_path = app_data_dir.join("killerport.db");
             let db = db::Database::new(db_path).map_err(|e| e.to_string())?;
             app.manage(std::sync::Mutex::new(db));
+
+            // Initialize System Info
+            let mut sys = System::new_all();
+            sys.refresh_all();
+            app.manage(Arc::new(Mutex::new(sys)));
 
             // Create system tray
             let quit = MenuItem::with_id(app, "quit", "Quit KillerPort", true, None::<&str>)?;

@@ -5,21 +5,44 @@ use regex::Regex;
 use std::collections::HashMap;
 use std::error::Error;
 use std::process::Command;
+use std::sync::{Arc, Mutex};
+use sysinfo::{Pid, RefreshKind, System};
 
-pub struct WindowsScanner;
+pub struct WindowsScanner {
+    system: Arc<Mutex<System>>,
+}
 
 impl WindowsScanner {
-    pub fn new() -> Self {
-        Self {}
+    pub fn new(system: Arc<Mutex<System>>) -> Self {
+        Self { system }
     }
 
     fn get_process_info(&self, pid: u32) -> ProcessExtendedInfo {
+        let mut cpu_usage = None;
+        let mut memory_usage_str = None;
+
+        if let Ok(mut sys) = self.system.lock() {
+            sys.refresh_specifics(RefreshKind::everything());
+            // Note: sys.refresh_processes() is needed to update the list if PIDs changed,
+            // but for stats of existing PID, refresh_memory/cpu might be enough IF the process is tracked.
+            // If sysinfo doesn't have the PID, we won't find it.
+            // We can try sys.refresh_processes() if we suspect it's missing, but let's stick to lightweight.
+
+            if let Some(process) = sys.process(Pid::from(pid as usize)) {
+                let mem_bytes = process.memory();
+                let mem_mb_val = mem_bytes as f32 / 1024.0 / 1024.0;
+
+                memory_usage_str = Some(format!("{:.1} MB", mem_mb_val));
+                cpu_usage = Some(process.cpu_usage());
+            }
+        }
+
         // Get basic info from tasklist
         let tasklist_output = Command::new("tasklist")
             .args(["/FI", &format!("PID eq {}", pid), "/FO", "CSV", "/NH", "/V"])
             .output();
 
-        let (name, user, memory) = match tasklist_output {
+        let (name, user, _memory_legacy) = match tasklist_output {
             Ok(out) => {
                 let stdout = String::from_utf8_lossy(&out.stdout);
                 let line = stdout.trim();
@@ -27,22 +50,21 @@ impl WindowsScanner {
                     let parts: Vec<&str> = line.split(',').map(|s| s.trim_matches('"')).collect();
                     if parts.len() >= 7 {
                         let proc_name = parts[0].to_string();
-                        let mem = parts.get(4).map(|s| s.to_string());
                         let proc_user = parts
                             .get(6)
                             .map(|s| s.to_string())
                             .unwrap_or("Unknown".to_string());
-                        (proc_name, proc_user, mem)
+                        (proc_name, proc_user, None::<String>)
                     } else if !parts.is_empty() {
-                        (parts[0].to_string(), "Unknown".to_string(), None)
+                        (parts[0].to_string(), "Unknown".to_string(), None::<String>)
                     } else {
-                        ("Unknown".to_string(), "Unknown".to_string(), None)
+                        ("Unknown".to_string(), "Unknown".to_string(), None::<String>)
                     }
                 } else {
-                    ("Unknown".to_string(), "Unknown".to_string(), None)
+                    ("Unknown".to_string(), "Unknown".to_string(), None::<String>)
                 }
             }
-            Err(_) => ("Unknown".to_string(), "Unknown".to_string(), None),
+            Err(_) => ("Unknown".to_string(), "Unknown".to_string(), None::<String>),
         };
 
         // Get extended info from WMIC
@@ -117,8 +139,9 @@ impl WindowsScanner {
             path,
             command_line,
             start_time,
-            memory_usage: memory,
+            memory_usage: memory_usage_str, // Prefer sysinfo
             parent_pid,
+            cpu_usage,
         }
     }
 
@@ -149,6 +172,7 @@ pub struct ProcessExtendedInfo {
     pub start_time: Option<String>,
     pub memory_usage: Option<String>,
     pub parent_pid: Option<u32>,
+    pub cpu_usage: Option<f32>,
 }
 
 impl PortScanner for WindowsScanner {
@@ -213,7 +237,7 @@ impl PortScanner for WindowsScanner {
                     command_line: proc_info.command_line,
                     start_time: proc_info.start_time,
                     memory_usage: proc_info.memory_usage,
-                    cpu_usage: None,
+                    cpu_usage: proc_info.cpu_usage,
                     parent_pid: proc_info.parent_pid,
                     parent_name,
                     common_port_description,

@@ -85,6 +85,14 @@ export function PortDetailPanel({
                 <span>{port.start_time}</span>
               </div>
             )}
+            {port.cpu_usage !== undefined && port.cpu_usage !== null && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">CPU</span>
+                <span className={cn(port.cpu_usage > 10 && "text-warning")}>
+                  {port.cpu_usage.toFixed(1)}%
+                </span>
+              </div>
+            )}
             {port.memory_usage && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Memory</span>
@@ -160,6 +168,33 @@ export function PortDetailPanel({
                   onClick={() => copyToClipboard(port.process_path!, 'path')}
                 >
                   {copied === 'path' ? <Check size={12} /> : <Copy size={12} />}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Command Line */}
+        {port.command_line && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Terminal size={14} />
+                Command Line
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-start gap-2">
+                <code className="flex-1 text-xs bg-muted p-2 rounded break-all whitespace-pre-wrap">
+                  {port.command_line}
+                </code>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0"
+                  onClick={() => copyToClipboard(port.command_line!, 'cmd')}
+                >
+                  {copied === 'cmd' ? <Check size={12} /> : <Copy size={12} />}
                 </Button>
               </div>
             </CardContent>

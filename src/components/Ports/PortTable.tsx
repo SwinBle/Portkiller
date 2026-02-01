@@ -109,6 +109,7 @@ export function PortTable({
             <HeaderCell column="process" label="Process_Name" />
             <HeaderCell column="pid" label="PID" className="w-24" />
             <HeaderCell column="type" label="Type" className="w-32" />
+            <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-widest w-24">Resources</th>
             <th className="px-6 py-4 text-left text-xs font-bold text-muted-foreground uppercase tracking-widest">Address</th>
             <th className="px-6 py-4 text-right text-xs font-bold text-muted-foreground uppercase tracking-widest w-40">CMD</th>
           </tr>
@@ -180,6 +181,22 @@ export function PortTable({
                     )}>
                       {port.process_type}
                     </span>
+                  </td>
+
+                  {/* CPU & Memory */}
+                  <td className="px-6 py-4 text-xs font-mono">
+                    <div className="flex flex-col gap-0.5">
+                      {port.cpu_usage !== undefined && port.cpu_usage !== null && (
+                        <span className={cn(port.cpu_usage > 10 ? "text-warning" : "opacity-70")}>
+                          {port.cpu_usage.toFixed(1)}% CPU
+                        </span>
+                      )}
+                      {port.memory_usage && (
+                        <span className="opacity-50 text-[10px]">
+                          {port.memory_usage}
+                        </span>
+                      )}
+                    </div>
                   </td>
 
                   {/* Address */}
