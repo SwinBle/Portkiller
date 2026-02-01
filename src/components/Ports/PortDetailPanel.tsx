@@ -20,6 +20,7 @@ import { getPortKnowledge } from "../../data/knownPorts";
 import { Badge } from "../ui/badge";
 import { analyzePortHealth } from "../../utils/healthCheck";
 import { Activity } from "lucide-react"; // Import Activity icon
+import { AIAnalyzer } from "../Scanner/AIAnalyzer";
 
 interface PortDetailPanelProps {
   port: PortInfo;
@@ -63,6 +64,9 @@ export function PortDetailPanel({
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* AI Analysis */}
+        <AIAnalyzer port={port} />
+
         {/* Process Info */}
         <Card>
           <CardHeader className="pb-2">

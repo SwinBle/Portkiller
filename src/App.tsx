@@ -80,17 +80,27 @@ function App() {
 
   // Handle running a workspace profile
   const handleRunProfile = async (profileWhitelist: number[]) => {
-      let killedCount = 0;
+      // 1. Identify targets
       const targets = ports.filter(p => !profileWhitelist.includes(p.port));
 
-      for (const target of targets) {
-          // We bypass confirmation for bulk actions usually, or simple kill
-          // For now, let's sequentially kill. Ideally, concurrent.
-          await killProcess(target.pid, target.process_name);
-          killedCount++;
+      if (targets.length === 0) {
+          showToast("success", "Clean Environment", "No irrelevant processes found.");
+          return;
       }
-      showToast("success", "Workspace Ready", `Cleaned up ${killedCount} processes.`);
-      refreshPorts();
+
+      // 2. Concurrent Kill (Faster)
+      const killPromises = targets.map(target => killProcess(target.pid, target.process_name));
+      const results = await Promise.all(killPromises);
+
+      const killedCount = results.filter(Boolean).length;
+
+      // 3. Feedback
+      if (killedCount > 0) {
+        showToast("success", "Workspace Ready", `Cleaned up ${killedCount} processes.`);
+        refreshPorts();
+      } else {
+        showToast("error", "Cleanup Failed", "Could not kill target processes.");
+      }
   };
 
   // Manual refresh

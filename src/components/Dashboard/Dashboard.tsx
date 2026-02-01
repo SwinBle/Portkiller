@@ -14,6 +14,7 @@ import {
 import type { PortInfo } from "../../types";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Activity, Cpu, Database, Shield } from "lucide-react";
+import { NetworkGraph } from "./NetworkGraph";
 
 interface DashboardProps {
   ports: PortInfo[];
@@ -81,6 +82,21 @@ export function Dashboard({ ports }: DashboardProps) {
         <StatsCard title="Top CPU Process" value={stats.topCpu[0]?.name || "N/A"} subValue={`${stats.topCpu[0]?.value.toFixed(1)}%`} icon={Cpu} />
         <StatsCard title="Top Mem Process" value={stats.topMem[0]?.name || "N/A"} subValue={stats.topMem[0]?.display} icon={Database} />
         <StatsCard title="System Health" value="Good" icon={Shield} className="text-green-500" />
+      </div>
+
+      {/* Network Graph */}
+      <div className="h-[400px] mb-6">
+         <Card className="h-full flex flex-col overflow-hidden bg-background/50 border-primary/20">
+             <CardHeader className="py-3 px-4 border-b border-border/50 bg-muted/20">
+                <CardTitle className="text-sm font-medium flex items-center gap-2">
+                    <Activity size={14} className="text-primary" />
+                    Network Visualizer
+                </CardTitle>
+             </CardHeader>
+             <CardContent className="flex-1 p-0 relative">
+                 <NetworkGraph ports={ports} />
+             </CardContent>
+         </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-[400px]">
