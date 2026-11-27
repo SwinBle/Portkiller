@@ -1,4 +1,3 @@
-use serde::{Deserialize, Serialize};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -12,49 +11,7 @@ mod podman;
 mod remote_server;
 mod scanner;
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct PortInfo {
-    pub port: u16,
-    pub pid: u32,
-    pub process_name: String,
-    pub process_type: String,
-    pub address: String,
-    pub user: String,
-    pub protocol: String,
-    pub state: String,
-    pub is_container: bool,
-    pub container_id: Option<String>,
-    pub container_name: Option<String>,
-    pub is_dangerous: bool,
-    pub danger_level: u8,
-    pub danger_description: Option<String>,
-    pub is_protected: bool,
-    pub security_recommendation: Option<String>,
-    // New extended fields
-    pub process_path: Option<String>,
-    pub command_line: Option<String>,
-    pub start_time: Option<String>,
-    pub memory_usage: Option<String>,
-    pub cpu_usage: Option<f32>,
-    pub parent_pid: Option<u32>,
-    pub parent_name: Option<String>,
-    pub common_port_description: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct KillResult {
-    pub success: bool,
-    pub message: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ContainerInfo {
-    pub id: String,
-    pub name: String,
-    pub image: String,
-    pub status: String,
-    pub ports: Vec<String>,
-}
+pub use killerport_shared::{ContainerInfo, HistoryEntry, KillResult, PortInfo};
 
 use std::sync::{Arc, Mutex};
 use sysinfo::System;
@@ -215,7 +172,7 @@ async fn refresh_all(
 async fn get_history(
     state: tauri::State<'_, std::sync::Mutex<db::Database>>,
     limit: u32,
-) -> Result<Vec<db::HistoryEntry>, String> {
+) -> Result<Vec<HistoryEntry>, String> {
     let db = state.lock().map_err(|e| e.to_string())?;
     db.get_history(limit).map_err(|e| e.to_string())
 }
@@ -265,9 +222,6 @@ pub fn run() {
             let db = db::Database::new(db_path).map_err(|e| e.to_string())?;
             app.manage(std::sync::Mutex::new(db));
 
-            // Initialize System Info
-            let mut sys = System::new_all();
-            sys.refresh_all();
             // Initialize System Info
             let mut sys = System::new_all();
             sys.refresh_all();
@@ -333,7 +287,6 @@ pub fn run() {
             check_podman,
             refresh_all,
             get_history,
-            get_whitelist,
             get_whitelist,
             toggle_whitelist,
             get_local_ip,

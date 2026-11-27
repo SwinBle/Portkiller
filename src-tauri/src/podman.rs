@@ -3,9 +3,7 @@ use std::process::Command;
 
 /// Check if Podman is installed and available
 pub async fn is_podman_installed() -> Result<bool, String> {
-    let output = Command::new("podman")
-        .args(["--version"])
-        .output();
+    let output = Command::new("podman").args(["--version"]).output();
 
     match output {
         Ok(out) => Ok(out.status.success()),
@@ -21,7 +19,12 @@ pub async fn list_containers() -> Result<Vec<ContainerInfo>, String> {
     }
 
     let output = Command::new("podman")
-        .args(["ps", "-a", "--format", "{{.ID}}|{{.Names}}|{{.Image}}|{{.Status}}|{{.Ports}}"])
+        .args([
+            "ps",
+            "-a",
+            "--format",
+            "{{.ID}}|{{.Names}}|{{.Image}}|{{.Status}}|{{.Ports}}",
+        ])
         .output()
         .map_err(|e| format!("Failed to run podman: {}", e))?;
 

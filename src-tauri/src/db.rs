@@ -1,17 +1,8 @@
 use chrono::Local;
 use rusqlite::{params, Connection, Result};
-use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct HistoryEntry {
-    pub id: i64,
-    pub pid: u32,
-    pub process_name: String,
-    pub port: u16,
-    pub action: String,
-    pub timestamp: String,
-}
+pub use killerport_shared::HistoryEntry;
 
 pub struct Database {
     conn: Connection,

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The UI is now written in Rust with Leptos 0.8 and built by Trunk. React, TypeScript, Vite and npm are gone.
+- A Cargo workspace (`shared/`, `frontend/`, `src-tauri/`) shares one definition of `PortInfo` and the other IPC types between the UI and the backend.
+- `danger_level` is a `DangerLevel` enum in Rust and still a number on the wire.
+
+### Fixed
+
+- Settings were unreachable. A gear button in the header and the command palette now open them.
+- The AI analyzer no longer shows the previous port's result after another port is selected.
+
 ### Added
 
 - Initial release preparation

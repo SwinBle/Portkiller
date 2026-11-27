@@ -7,8 +7,7 @@
 **A powerful port killer and container manager for Windows**
 
 [![Made with Tauri](https://img.shields.io/badge/Made%20with-Tauri%202-FFC131?style=flat-square&logo=tauri)](https://tauri.app/)
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript)](https://www.typescriptlang.org/)
+[![Leptos](https://img.shields.io/badge/UI-Leptos%200.8-EF3939?style=flat-square)](https://leptos.dev/)
 [![Rust](https://img.shields.io/badge/Rust-2021-000000?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
@@ -24,7 +23,7 @@
 
 ## 🎯 What is KillerPort?
 
-KillerPort is a modern desktop application that helps developers and system administrators manage listening ports on their Windows machine. Built with Tauri 2, React 19, and Rust, it provides a beautiful and intuitive interface to:
+KillerPort is a modern desktop application that helps developers and system administrators manage listening ports on their Windows machine. Built entirely in Rust with Tauri 2 and Leptos, it provides a beautiful and intuitive interface to:
 
 - **View** all listening ports in real-time
 - **Kill** processes occupying specific ports with one click
@@ -94,9 +93,9 @@ Ensure you have the following installed:
 
 | Tool                            | Version | Required    |
 | ------------------------------- | ------- | ----------- |
-| [Rust](https://rustup.rs/)      | 1.70+   | ✅ Yes      |
-| [Node.js](https://nodejs.org/)  | 18+     | ✅ Yes      |
-| [pnpm](https://pnpm.io/) or npm | Latest  | ✅ Yes      |
+| [Rust](https://rustup.rs/) + `wasm32-unknown-unknown` target | 1.90+ | ✅ Yes |
+| [Trunk](https://trunkrs.dev/) (`cargo install trunk --locked`) | 0.22+ | ✅ Yes |
+| Tauri CLI (`cargo install tauri-cli --locked`) | 2.x | ✅ Yes |
 | [Podman](https://podman.io/)    | Latest  | ❌ Optional |
 
 ### Quick Start
@@ -106,21 +105,22 @@ Ensure you have the following installed:
 git clone https://github.com/YOUR_USERNAME/killerport.git
 cd killerport
 
-# Install dependencies
-npm install
+# One-time setup
+rustup target add wasm32-unknown-unknown
+cargo install trunk tauri-cli --locked
 
 # Run in development mode
-npm run tauri dev
+cargo tauri dev
 ```
 
 ### Build for Production
 
 ```bash
 # Build the application
-npm run tauri build
+cargo tauri build
 
 # The installer will be in:
-# src-tauri/target/release/bundle/msi/killerport_0.1.0_x64.msi
+# target/release/bundle/msi/
 ```
 
 ---
@@ -139,9 +139,8 @@ npm run tauri build
 
 | Shortcut   | Action          |
 | ---------- | --------------- |
-| `F5`       | Refresh ports   |
-| `Ctrl + F` | Focus search    |
-| `Escape`   | Clear selection |
+| `Ctrl + K` | Command palette |
+| `Escape`   | Close a dialog  |
 
 ### System Tray
 
@@ -159,19 +158,24 @@ Right-click the tray icon to:
 
 ```
 killerport/
-├── src/                    # React frontend
-│   ├── App.tsx            # Main application component
-│   ├── App.css            # Styles
-│   ├── types.ts           # TypeScript type definitions
-│   └── components/        # UI components
-├── src-tauri/             # Rust backend
+├── Cargo.toml             # Cargo workspace
+├── shared/                # Types and pure logic used by both UI and backend
+│   └── src/               # PortInfo, filter/sort, health check, known ports (unit-tested)
+├── frontend/              # Leptos UI, compiled to WebAssembly by Trunk
+│   ├── index.html         # Trunk entry
+│   ├── style/             # Tailwind + app CSS
+│   └── src/
+│       ├── app.rs         # Layout, tabs, modal routing
+│       ├── state.rs       # App-wide signals and actions
+│       ├── ipc.rs         # Tauri invoke/listen bindings
+│       └── components/    # One file per screen region
+├── src-tauri/             # Tauri backend
 │   ├── src/
-│   │   ├── lib.rs         # Main entry point & Tauri commands
-│   │   ├── port_scanner.rs # Port scanning logic
+│   │   ├── lib.rs         # Tauri commands and tray
+│   │   ├── scanner/       # Port scanning logic
 │   │   └── podman.rs      # Podman container management
-│   ├── Cargo.toml         # Rust dependencies
 │   └── tauri.conf.json    # Tauri configuration
-├── package.json           # Node.js dependencies
+├── scripts/gen_icons.py   # Regenerates frontend/src/icons.rs from lucide-static
 └── README.md
 ```
 
@@ -180,25 +184,26 @@ killerport/
 | Layer             | Technology                                                                         |
 | ----------------- | ---------------------------------------------------------------------------------- |
 | **Framework**     | [Tauri 2](https://tauri.app/)                                                      |
-| **Frontend**      | [React 19](https://react.dev/) + [TypeScript 5.8](https://www.typescriptlang.org/) |
+| **Frontend**      | [Leptos 0.8](https://leptos.dev/) (Rust → WebAssembly)                             |
 | **Backend**       | [Rust 2021](https://www.rust-lang.org/)                                            |
 | **Styling**       | [Tailwind CSS 4](https://tailwindcss.com/)                                         |
-| **UI Components** | [Radix UI](https://www.radix-ui.com/) + [Lucide Icons](https://lucide.dev/)        |
-| **Build Tool**    | [Vite 7](https://vitejs.dev/)                                                      |
+| **Icons**         | [Lucide](https://lucide.dev/) SVGs, generated into Rust                            |
+| **Build Tool**    | [Trunk](https://trunkrs.dev/)                                                      |
 
 ### Available Scripts
 
 ```bash
 # Development
-npm run dev          # Start Vite dev server only
-npm run tauri dev    # Start full Tauri app in dev mode
+cargo tauri dev                      # Full app; runs `trunk serve` in frontend/
+cd frontend && trunk serve           # UI only, at http://localhost:1420
+
+# Checks
+cargo test --workspace               # Unit tests
+cargo clippy --workspace --all-targets
+cargo clippy -p killerport-ui --target wasm32-unknown-unknown
 
 # Building
-npm run build        # Build frontend only
-npm run tauri build  # Build complete application
-
-# Preview
-npm run preview      # Preview production build
+cargo tauri build                    # Installer (MSI and NSIS)
 ```
 
 ---
@@ -207,7 +212,7 @@ npm run preview      # Preview production build
 
 ### Settings (In-App)
 
-Access settings from the sidebar:
+Open settings from the gear button in the header, or with `Ctrl + K` → Settings:
 
 | Setting               | Description                     | Default |
 | --------------------- | ------------------------------- | ------- |
@@ -220,11 +225,13 @@ Access settings from the sidebar:
 
 ### Local Storage
 
-Settings and favorites are persisted in browser localStorage:
+Settings, favorites and workspace profiles are stored in the webview localStorage:
 
 - `killerport-settings` - App settings
 - `killerport-favorites` - Favorite ports
 - `killerport-watched` - Watched ports
+- `killerport_profiles` - Workspace profiles
+- `killerport_language` - UI language
 
 ---
 
@@ -268,7 +275,7 @@ Contributions are welcome! Please read our [Contributing Guidelines](CONTRIBUTIN
 ### Code Style
 
 - **Rust**: Follow `rustfmt` conventions
-- **TypeScript/React**: Follow ESLint + Prettier conventions
+- **Clippy**: no warnings on the workspace or the wasm32 UI build
 - **Commits**: Use [Conventional Commits](https://conventionalcommits.org/)
 
 ---

@@ -36,37 +36,29 @@ This project and everyone participating in it is governed by our commitment to c
 
 ### Prerequisites
 
-- **Rust** 1.70 or higher ([Install](https://rustup.rs/))
-- **Node.js** 18 or higher ([Install](https://nodejs.org/))
-- **pnpm** or **npm** (latest version)
+- **Rust** 1.90 or higher ([Install](https://rustup.rs/)) with the `wasm32-unknown-unknown` target
+- **Trunk** and the **Tauri CLI**: `cargo install trunk tauri-cli --locked`
 
 ### Installation
 
 ```bash
 cd killerport
 
-# Install Node.js dependencies
-npm install
+rustup target add wasm32-unknown-unknown
 
 # Run in development mode
-npm run tauri dev
+cargo tauri dev
 ```
 
 ### Project Structure
 
 ```
 killerport/
-├── src/                    # React frontend
-│   ├── components/        # React components
-│   ├── hooks/             # Custom React hooks
-│   ├── utils/             # Utility functions
-│   ├── types/             # TypeScript types
-│   └── test/              # Test setup
-├── src-tauri/             # Rust backend
-│   ├── src/               # Rust source code
-│   └── Cargo.toml         # Rust dependencies
-├── package.json           # Node.js dependencies
-└── vite.config.ts         # Vite configuration
+├── shared/                # Types and pure logic shared by UI and backend
+├── frontend/              # Leptos UI (WebAssembly, built by Trunk)
+│   └── src/components/    # One file per screen region
+├── src-tauri/             # Tauri backend
+└── Cargo.toml             # Cargo workspace
 ```
 
 ## Making Changes
@@ -82,14 +74,10 @@ killerport/
 3. **Test your changes**:
 
    ```bash
-   # Run frontend tests
-   npm run test:run
-
-   # Run Rust tests
-   cd src-tauri && cargo test
-
-   # Build to verify
-   npm run build
+   cargo fmt --all --check
+   cargo test --workspace
+   cargo clippy --workspace --all-targets -- -D warnings
+   cargo clippy -p killerport-ui --target wasm32-unknown-unknown -- -D warnings
    ```
 
 4. **Commit your changes** following our commit guidelines
@@ -125,7 +113,7 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/) specifica
 feat(ports): add port range filtering
 fix(ui): correct sidebar overflow on small screens
 docs: update installation instructions
-test(hooks): add tests for useToast hook
+test(shared): cover port range filtering
 ```
 
 ## Pull Request Process
@@ -135,8 +123,10 @@ test(hooks): add tests for useToast hook
 2. **Ensure all tests pass**:
 
    ```bash
-   npm run test:run
-   npm run build
+   cargo fmt --all --check
+   cargo test --workspace
+   cargo clippy --workspace --all-targets -- -D warnings
+   cargo clippy -p killerport-ui --target wasm32-unknown-unknown -- -D warnings
    ```
 
 3. **Push your branch** to your fork:
@@ -160,36 +150,18 @@ test(hooks): add tests for useToast hook
 - [ ] Tests added for new functionality
 - [ ] All tests pass
 - [ ] Documentation updated (if needed)
-- [ ] No unnecessary console.log or debug statements
-- [ ] No new TypeScript errors or warnings
+- [ ] No leftover debug logging
+- [ ] No new Clippy warnings
 
 ## Code Style
-
-### TypeScript/React
-
-- Use **TypeScript** for all new code
-- Use **functional components** with hooks
-- Use **named exports** (not default exports for components)
-- Keep components focused and single-purpose
-- Extract reusable logic into custom hooks
-
-```typescript
-// ✅ Good
-export function PortTable({ ports }: PortTableProps) {
-  // ...
-}
-
-// ❌ Avoid
-export default function PortTable(props: any) {
-  // ...
-}
-```
 
 ### Rust
 
 - Follow **rustfmt** conventions
 - Use `cargo clippy` to catch common mistakes
 - Document public functions and modules
+- Put logic that does not touch the DOM in `shared/` so it gets a plain `cargo test`
+- In `frontend/`, read app state with `use_app()` instead of passing it down as props
 
 ```rust
 /// Scans all listening TCP ports on the system.
@@ -200,48 +172,12 @@ pub async fn scan_ports() -> Result<Vec<PortInfo>, String> {
 }
 ```
 
-### Formatting
-
-We use:
-
-- **2 spaces** for indentation
-- **No trailing semicolons** in JavaScript/TypeScript (optional)
-- **Single quotes** for strings in TypeScript
-
 ## Testing
 
-### Frontend Tests
-
-We use [Vitest](https://vitest.dev/) for testing:
+Unit tests live next to the code (`#[cfg(test)]`). Pure logic in `shared/` is the cheapest to test:
 
 ```bash
-# Run all tests
-npm run test:run
-
-# Run tests in watch mode
-npm run test
-
-# Run with coverage
-npm run test:coverage
-```
-
-### Writing Tests
-
-```typescript
-import { describe, it, expect } from "vitest";
-
-describe("myFunction", () => {
-  it("should do something", () => {
-    expect(myFunction()).toBe(expectedValue);
-  });
-});
-```
-
-### Backend Tests
-
-```bash
-cd src-tauri
-cargo test
+cargo test --workspace
 ```
 
 ## Questions?

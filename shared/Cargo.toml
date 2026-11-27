@@ -1,0 +1,11 @@
+[package]
+name = "killerport-shared"
+version = "0.1.0"
+edition = "2021"
+description = "Types and pure logic shared by the KillerPort backend and the Leptos UI"
+
+[dependencies]
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

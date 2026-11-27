@@ -4,12 +4,13 @@
   "version": "0.1.0",
   "identifier": "com.killerport.windows",
   "build": {
-    "beforeDevCommand": "powershell -c \"npm run dev\"",
+    "beforeDevCommand": { "script": "trunk serve", "cwd": "../frontend" },
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "powershell -c \"npm run build\"",
-    "frontendDist": "../dist"
+    "beforeBuildCommand": { "script": "trunk build --release", "cwd": "../frontend" },
+    "frontendDist": "../frontend/dist"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "KillerPort",

@@ -1,3 +1,5 @@
+use killerport_shared::DangerLevel;
+
 /// List of dangerous/security-sensitive ports
 pub const DANGEROUS_PORTS: &[u16] = &[
     // Remote Access - High Risk
@@ -17,21 +19,21 @@ pub const DANGEROUS_PORTS: &[u16] = &[
     11211, 6666, 6667, 4444, 31337,
 ];
 
-pub fn get_port_danger_level(port: u16) -> u8 {
+pub fn get_port_danger_level(port: u16) -> DangerLevel {
     let critical_ports = [23, 21, 445, 2375, 6379, 27017, 11211, 4444, 31337];
     let warning_ports = [22, 3389, 3306, 5432, 1433, 5900, 6443, 10250, 2376];
     let caution_ports = [25, 53, 80, 443, 8080, 161, 389];
 
     if critical_ports.contains(&port) {
-        return 3;
+        return DangerLevel::Critical;
     }
     if warning_ports.contains(&port) {
-        return 2;
+        return DangerLevel::Warning;
     }
     if caution_ports.contains(&port) {
-        return 1;
+        return DangerLevel::Caution;
     }
-    0
+    DangerLevel::Safe
 }
 
 pub fn get_port_danger_description(port: u16) -> Option<String> {

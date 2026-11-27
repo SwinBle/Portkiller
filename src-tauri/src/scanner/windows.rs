@@ -244,7 +244,7 @@ impl PortScanner for WindowsScanner {
                 });
             }
         }
-        ports.sort_by(|a, b| a.port.cmp(&b.port));
+        ports.sort_by_key(|p| p.port);
         Ok(ports)
     }
 
