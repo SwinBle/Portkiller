@@ -38,7 +38,11 @@ pub async fn invoke<T: DeserializeOwned>(cmd: &str, args: impl Serialize) -> Res
 
 /// For commands that take no arguments.
 pub async fn invoke0<T: DeserializeOwned>(cmd: &str) -> Result<T, String> {
-    invoke(cmd, ()).await
+    // `()` would serialize to null; @tauri-apps/api always sent `{}`.
+    let out = tauri_invoke(cmd, js_sys::Object::new().into())
+        .await
+        .map_err(js_err)?;
+    serde_wasm_bindgen::from_value(out).map_err(|e| e.to_string())
 }
 
 /// Subscribes for the life of the page; the tray's "Refresh Ports" item is the only emitter.

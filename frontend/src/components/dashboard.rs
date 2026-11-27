@@ -1,6 +1,7 @@
 use crate::icons::Icon;
 use crate::state::use_app;
 use crate::ui::{Svg, CARD};
+use killerport_shared::health::to_fixed_1;
 use killerport_shared::{count_by_type, PortInfo, SecurityLevel};
 use leptos::prelude::*;
 use std::f64::consts::PI;
@@ -97,7 +98,7 @@ pub fn Dashboard() -> impl IntoView {
                 <StatsCard
                     title="Top CPU Process"
                     value=Signal::derive(move || stats.with(|s| s.top_cpu.first().map_or("N/A".into(), |c| c.0.clone())))
-                    sub_value=Signal::derive(move || stats.with(|s| s.top_cpu.first().map(|c| format!("{:.1}%", c.1))))
+                    sub_value=Signal::derive(move || stats.with(|s| s.top_cpu.first().map(|c| format!("{}%", to_fixed_1(c.1 as f32)))))
                     icon=Icon::Cpu
                 />
                 <StatsCard
@@ -206,7 +207,7 @@ fn cpu_chart(data: &[(String, f64)]) -> impl IntoView {
         .iter()
         .enumerate()
         .map(|(i, (name, v))| {
-            let tip = format!("{name}\nCPU : {v:.1}%");
+            let tip = format!("{name}\nCPU : {}%", to_fixed_1(*v as f32));
             view! {
                 <rect
                     x="0"

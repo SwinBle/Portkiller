@@ -60,10 +60,12 @@ pub fn App() -> impl IntoView {
                             <div class="flex-1 overflow-y-auto p-6"><HistoryPage /></div>
                         }.into_any(),
                     }}
+                    // Inside the row, not after it: as a child of the flex-col <main>,
+                    // the React build's h-full panel squeezed the table to zero height.
+                    <Show when=move || app.selected.with(Option::is_some)>
+                        <PortDetailPanel />
+                    </Show>
                 </div>
-                <Show when=move || app.selected.with(Option::is_some)>
-                    <PortDetailPanel />
-                </Show>
             </main>
             <StatusBar />
             {move || app.modal.get().map(|m| match m {

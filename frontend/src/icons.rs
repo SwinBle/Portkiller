@@ -54,6 +54,7 @@ pub enum Icon {
     Zap,
 }
 
+#[rustfmt::skip]
 impl Icon {
     pub fn svg_body(self) -> &'static str {
         match self {
@@ -110,4 +111,3 @@ impl Icon {
         }
     }
 }
-

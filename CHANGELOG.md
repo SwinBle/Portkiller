@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Settings were unreachable. A gear button in the header and the command palette now open them.
 - The AI analyzer no longer shows the previous port's result after another port is selected.
+- The port detail panel opens beside the table instead of squeezing the table to zero height.
+- Modals, toasts and danger colours have colour again: `app.css` used 27 CSS variables that nothing defined.
 
 ### Added
 
